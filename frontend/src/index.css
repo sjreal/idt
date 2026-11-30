@@ -18,7 +18,7 @@
   --card-foreground: #272b31;
   --popover: #ffffff;
   --popover-foreground: #272b31;
-  --primary: #262a30;
+  --primary: #347a63;
   --primary-foreground: #ffffff;
   --secondary: #f1f3f5;
   --secondary-foreground: #363b43;
@@ -27,10 +27,39 @@
   --accent: #edf5f2;
   --accent-foreground: #16745a;
   --destructive: #d94343;
-  --border: #e8eaed;
-  --input: #e5e7eb;
+  --border: #e8ece9;
+  --input: #e2e8e4;
   --ring: #77a999;
   --radius: 0.7rem;
+
+  /* Shared application palette. Custom pages and shadcn primitives use the
+     same semantic tokens so no page silently switches to a different theme. */
+  --brand: #347a63;
+  --brand-strong: #2f6d56;
+  --brand-soft: #edf6f0;
+  --brand-border: #afd0bb;
+  --canvas: #fbfcfb;
+  --surface: #ffffff;
+  --surface-soft: #f7faf8;
+  --text-strong: #28312c;
+  --text: #3f4a43;
+  --text-muted: #909a94;
+  --success: #3f8565;
+  --success-soft: #f1f9f3;
+  --success-border: #cfe6d8;
+  --warning: #987a42;
+  --warning-soft: #fffaf0;
+  --warning-border: #ecdcae;
+  --error: #a9433a;
+  --error-soft: #fff8f7;
+  --error-border: #f0d2cf;
+  --chart-attack: #cf7067;
+  --chart-warning: #d6a954;
+  --chart-accent: #54977a;
+  --chart-secondary: #86a9c9;
+  /* Intentionally light-only: OS dark mode previously made Compare/Models
+     dark while Chat, Evaluation and the sidebar stayed light. */
+  color-scheme: light;
 }
 
 @theme inline {

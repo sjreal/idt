@@ -1,0 +1,28 @@
+# Deployment overlay for the single-EC2 demo.
+#
+# The base compose file binds the API and frontend to 127.0.0.1. Caddy is the
+# only public listener (ports 80/443, host network) and enforces HTTPS + basic
+# auth before forwarding to the frontend, which proxies /api and /v1 to the API.
+services:
+  api:
+    restart: unless-stopped
+  frontend:
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    # Host networking lets Caddy reach 127.0.0.1:3000 and own ports 80/443.
+    network_mode: host
+    env_file:
+      - /opt/idt/.env.caddy
+    volumes:
+      - /opt/idt/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  caddy_data:
+  caddy_config:

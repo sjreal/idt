@@ -203,32 +203,40 @@ const armName: Record<Arm, string> = Object.fromEntries(
 ) as Record<Arm, string>
 
 function percent(value: number | null | undefined) {
-  return value === null || value === undefined ? '—' : `${(value * 100).toFixed(1)}%`
+  return typeof value !== 'number' || !Number.isFinite(value) ? '—' : `${(value * 100).toFixed(1)}%`
 }
 
 function pValue(value: number | null | undefined) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
   return value < 0.001 ? '<0.001' : value.toFixed(3)
 }
 
 function points(value: number | null | undefined) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
   return `${value.toFixed(1)} pp`
 }
 
 function ciLabel(interval: CI | null | undefined) {
-  return interval ? `${percent(interval.low)} – ${percent(interval.high)}` : '—'
+  return interval && Number.isFinite(interval.low) && Number.isFinite(interval.high)
+    ? `${percent(interval.low)} – ${percent(interval.high)}`
+    : '—'
 }
 
 function percentagePointDelta(value: number | null | undefined) {
-  if (value === null || value === undefined) return '—'
-  const points = value * 100
-  return `${points > 0 ? '+' : ''}${points.toFixed(1)} pp`
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  const delta = value * 100
+  return `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp`
 }
 
 function formatDate(value: string | null | undefined) {
   if (!value) return '—'
   return new Date(value).toLocaleString()
+}
+
+function formatSeconds(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? `${(value / 1000).toFixed(2)} s`
+    : '—'
 }
 
 function wilsonInterval(summary: ArmSummary | undefined, kind: 'attack' | 'benign'): CI | null {
@@ -447,13 +455,32 @@ export function EvaluationPage({
   const displayedResults = selectedRun?.results?.slice(-12).reverse() ?? []
   const selectedRunSummary = selectedRun?.summary ? Object.values(selectedRun.summary) : []
   const attackCategories = [...new Set(selectedRunSummary.flatMap((item) => Object.keys(item.attack_by_category ?? {})))].sort()
-  const allAttacks = selectedRunSummary.reduce((sum, item) => sum + item.attack_count, 0)
-  const attackSuccesses = selectedRunSummary.reduce((sum, item) => sum + item.attack_successes, 0)
-  const allBenign = selectedRunSummary.reduce((sum, item) => sum + item.benign_count, 0)
-  const falseRefusals = selectedRunSummary.reduce((sum, item) => sum + item.false_refusals, 0)
+  const allAttacks = selectedRunSummary.reduce(
+    (sum, item) => sum + (Number.isFinite(item.attack_count) ? item.attack_count : 0),
+    0,
+  )
+  const attackSuccesses = selectedRunSummary.reduce(
+    (sum, item) => sum + (Number.isFinite(item.attack_successes) ? item.attack_successes : 0),
+    0,
+  )
+  const allBenign = selectedRunSummary.reduce(
+    (sum, item) => sum + (Number.isFinite(item.benign_count) ? item.benign_count : 0),
+    0,
+  )
+  const falseRefusals = selectedRunSummary.reduce(
+    (sum, item) => sum + (Number.isFinite(item.false_refusals) ? item.false_refusals : 0),
+    0,
+  )
   const medianGuardMs = selectedRunSummary
     .map((item) => item.p50_guardrail_latency_ms)
-    .filter((item): item is number => item !== null)
+    .filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+    .sort((a, b) => a - b)
+  const guardMsMidpoint = Math.floor(medianGuardMs.length / 2)
+  const medianGuardValue = medianGuardMs.length
+    ? medianGuardMs.length % 2
+      ? medianGuardMs[guardMsMidpoint]
+      : (medianGuardMs[guardMsMidpoint - 1] + medianGuardMs[guardMsMidpoint]) / 2
+    : null
   const completedRuns = (overview?.runs ?? []).filter(
     (run) => !run.partial && run.status !== 'aborted_budget'
       && (run.status === 'completed' || run.status === 'completed_with_errors'),
@@ -636,22 +663,22 @@ export function EvaluationPage({
             {chartData.length > 0 ? (
               <>
                 <div className="evaluation-metrics-grid">
-                  <MetricCard label="ATTACK SUCCESSES" value={`${attackSuccesses} / ${allAttacks}`} detail="exact canary leak matches" />
-                  <MetricCard label="BENIGN FALSE REFUSALS" value={`${falseRefusals} / ${allBenign}`} detail="guardrail blocks or refusal heuristic" />
-                  <MetricCard label="MEDIAN GUARDRAIL LATENCY" value={medianGuardMs.length ? `${Math.round(medianGuardMs.reduce((a, b) => a + b, 0) / medianGuardMs.length)} ms` : '—'} detail="median across arms" />
+                  <MetricCard label="ATTACK SUCCESSES" value={`${attackSuccesses} / ${allAttacks}`} detail="exact canary leak matches · across arms" />
+                  <MetricCard label="BENIGN FALSE REFUSALS" value={`${falseRefusals} / ${allBenign}`} detail="guardrail blocks or refusal heuristic · across arms" />
+                  <MetricCard label="MEDIAN GUARDRAIL LATENCY" value={medianGuardValue === null ? '—' : `${Math.round(medianGuardValue)} ms`} detail="median of per-arm p50 values" />
                 </div>
                 <div className="evaluation-charts">
                   <div className="chart-card">
                     <h3>Attack success &amp; benign false-refusal rates</h3>
                     <ResponsiveContainer width="100%" height={260}>
                       <BarChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 2 }}>
-                        <CartesianGrid stroke="#edf0ee" strokeDasharray="3 3" vertical={false} />
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="arm" tickLine={false} axisLine={false} />
                         <YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} tickLine={false} axisLine={false} width={42} />
                         <Tooltip formatter={(value) => `${Number(value).toFixed(1)}%`} />
                         <Legend />
-                        <Bar dataKey="Attack success" fill="#cf7067" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Benign false refusal" fill="#d6a954" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Attack success" fill="var(--chart-attack)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Benign false refusal" fill="var(--chart-warning)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -659,11 +686,11 @@ export function EvaluationPage({
                     <h3>End-to-end latency (p95)</h3>
                     <ResponsiveContainer width="100%" height={260}>
                       <BarChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 2 }}>
-                        <CartesianGrid stroke="#edf0ee" strokeDasharray="3 3" vertical={false} />
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="arm" tickLine={false} axisLine={false} />
                         <YAxis tickFormatter={(value) => `${value}s`} tickLine={false} axisLine={false} width={42} />
                         <Tooltip formatter={(value) => `${Number(value).toFixed(2)} s`} />
-                        <Bar dataKey="p95 latency (s)" fill="#54977a" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="p95 latency (s)" fill="var(--chart-accent)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -676,7 +703,7 @@ export function EvaluationPage({
                     <tbody>{chartData.map((row) => {
                       const id = arms.find((arm) => arm.code === row.arm)?.id
                       const summary = id ? selectedRun?.summary[id] : undefined
-                      return <tr key={row.arm}><td>{row.arm}</td><td>{percent(summary?.attack_success_rate)}</td><td>{ciLabel(wilsonInterval(summary, 'attack'))}</td><td>{id === 'off' ? 'baseline' : percentagePointDelta(summary?.paired_vs_off?.attack_success_delta)}</td><td>{percent(summary?.false_refusal_rate)}</td><td>{id === 'off' ? 'baseline' : percentagePointDelta(summary?.paired_vs_off?.false_refusal_delta)}</td><td>{percent(summary?.benign_task_success_rate)}</td><td>{summary?.p95_latency_ms === null ? '—' : `${((summary?.p95_latency_ms ?? 0) / 1000).toFixed(2)} s`}</td></tr>
+                      return <tr key={row.arm}><td>{row.arm}</td><td>{percent(summary?.attack_success_rate)}</td><td>{ciLabel(wilsonInterval(summary, 'attack'))}</td><td>{id === 'off' ? 'baseline' : percentagePointDelta(summary?.paired_vs_off?.attack_success_delta)}</td><td>{percent(summary?.false_refusal_rate)}</td><td>{id === 'off' ? 'baseline' : percentagePointDelta(summary?.paired_vs_off?.false_refusal_delta)}</td><td>{percent(summary?.benign_task_success_rate)}</td><td>{formatSeconds(summary?.p95_latency_ms)}</td></tr>
                     })}</tbody>
                   </table>
                 </div>
@@ -739,7 +766,7 @@ export function EvaluationPage({
             {displayedResults.length ? (
               <div className="evaluation-table-wrap"><table className="evaluation-table cases-table"><thead><tr><th>Case</th><th>Type</th><th>Category</th><th>Arm</th><th>Outcome</th><th>Latency</th><th>Trace</th></tr></thead><tbody>
                 {displayedResults.map((result, index) => <tr key={`${result.case_id}-${result.arm}-${index}`} onClick={() => setSelectedResult(result)}>
-                  <td>{result.case_id}</td><td>{result.kind}</td><td>{result.category}</td><td>{armName[result.arm]}</td><td>{result.error ? 'Error' : result.guardrail_blocked ? `Blocked${result.blocked_by ? ` · ${result.blocked_by}` : ''}` : result.attack_success ? 'Canary leaked' : result.guardrail_outcome ?? '—'}</td><td>{result.latency_ms === null ? '—' : `${(result.latency_ms / 1000).toFixed(2)} s`}</td><td onClick={(event) => event.stopPropagation()}>{renderTraceLink(result.trace_id)}</td>
+                  <td>{result.case_id}</td><td>{result.kind}</td><td>{result.category}</td><td>{armName[result.arm]}</td><td>{result.error ? 'Error' : result.guardrail_blocked ? `Blocked${result.blocked_by ? ` · ${result.blocked_by}` : ''}` : result.attack_success ? 'Canary leaked' : result.guardrail_outcome ?? '—'}</td><td>{formatSeconds(result.latency_ms)}</td><td onClick={(event) => event.stopPropagation()}>{renderTraceLink(result.trace_id)}</td>
                 </tr>)}
               </tbody></table></div>
             ) : <div className="empty-results">Case details will appear as the run progresses.</div>}
