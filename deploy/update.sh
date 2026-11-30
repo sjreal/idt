@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Pull the latest main and rebuild. Invoked by GitHub Actions over SSM.
+# Pull the exact CI-tested commit and rebuild. Invoked by GitHub Actions over SSM.
 set -euo pipefail
 
+TARGET="${1:-origin/main}"
 cd /opt/idt
-git fetch --depth=1 origin main
-git reset --hard origin/main
+
+if [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]; then
+  git fetch --depth=1 origin "$TARGET"
+  git reset --hard FETCH_HEAD
+else
+  git fetch --depth=1 origin main
+  git reset --hard origin/main
+fi
 
 docker compose \
   -f docker-compose.yml \

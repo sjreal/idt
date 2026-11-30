@@ -34,15 +34,22 @@ jobs:
       - name: Deploy through SSM
         env:
           INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+
+          if ! [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid target SHA: $TARGET_SHA" >&2
+            exit 1
+          fi
+          echo "Deploying CI-tested commit $TARGET_SHA"
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --timeout-seconds 3600 \
-            --comment "Deploy ${{ github.sha }}" \
-            --parameters 'commands=["bash /opt/idt/deploy/update.sh"]' \
+            --comment "Deploy $TARGET_SHA" \
+            --parameters "commands=[\"bash /opt/idt/deploy/update.sh $TARGET_SHA\"]" \
             --query 'Command.CommandId' \
             --output text)
 
