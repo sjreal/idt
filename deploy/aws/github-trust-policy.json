@@ -13,8 +13,8 @@
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:sjreal/idt:environment:production",
-            "repo:sjreal/idt:ref:refs/heads/main"
+            "repo:sjreal@142158145/idt@1407678325:environment:production",
+            "repo:sjreal@142158145/idt@1407678325:ref:refs/heads/main"
           ]
         }
       }
