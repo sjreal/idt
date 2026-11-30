@@ -44,10 +44,10 @@ the running instance.
 
 ## Prerequisites
 
-1. AWS SSO login:
+1. AWS SSO login for the target account/profile:
 
    ```sh
-   aws sso login --profile redliner-deploy
+   aws sso login --profile <your-profile>
    ```
 
 2. `.env` filled in with:
@@ -58,14 +58,19 @@ the running instance.
    CLOUDFLARE_API_TOKEN=...
    ```
 
-3. The `RedlinerDeploy` permission set must allow the actions in
-   [`aws/provisioning-policy.json`](aws/provisioning-policy.json). Attach that
-   policy in IAM Identity Center, or run the provisioning with an equivalent
-   admin role.
+3. The target role must allow the actions in
+   [`aws/provisioning-policy.json`](aws/provisioning-policy.json). The policy
+   contains `__ACCOUNT_ID__` and `__REGION__` placeholders; render it for the
+   account before attaching it:
 
-The current `RedlinerDeploy` role is denied `ec2:DescribeVpcs`,
-`ec2:DescribeInstances`, `ecr:DescribeRepositories`, and most other
-infrastructure reads, so provisioning cannot start until the policy is attached.
+   ```sh
+   ACCOUNT_ID="$(aws sts get-caller-identity --profile <your-profile> --query Account --output text)"
+   sed -e "s/__ACCOUNT_ID__/$ACCOUNT_ID/g" -e "s/__REGION__/us-east-1/g" \
+     deploy/aws/provisioning-policy.json
+   ```
+
+   Attach the rendered policy in IAM Identity Center, or run provisioning with
+   an equivalent admin role.
 
 ## Provision
 

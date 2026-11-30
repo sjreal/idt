@@ -65,15 +65,15 @@
         "iam:ListInstanceProfilesForRole"
       ],
       "Resource": [
-        "arn:aws:iam::984844734910:role/idt-*",
-        "arn:aws:iam::984844734910:instance-profile/idt-*"
+        "arn:aws:iam::__ACCOUNT_ID__:role/idt-*",
+        "arn:aws:iam::__ACCOUNT_ID__:instance-profile/idt-*"
       ]
     },
     {
       "Sid": "PassDemoInstanceRole",
       "Effect": "Allow",
       "Action": "iam:PassRole",
-      "Resource": "arn:aws:iam::984844734910:role/idt-instance-role",
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:role/idt-instance-role",
       "Condition": {
         "StringEquals": {
           "iam:PassedToService": "ec2.amazonaws.com"
@@ -99,7 +99,7 @@
         "ssm:GetParameter",
         "ssm:GetParameters"
       ],
-      "Resource": "arn:aws:ssm:us-east-1::parameter/aws/service/ami-amazon-linux-latest/*"
+      "Resource": "arn:aws:ssm:__REGION__::parameter/aws/service/ami-amazon-linux-latest/*"
     },
     {
       "Sid": "EncryptVolumes",
@@ -125,7 +125,7 @@
         "ssm:AddTagsToResource",
         "ssm:ListTagsForResource"
       ],
-      "Resource": "arn:aws:ssm:us-east-1:984844734910:parameter/idt/*"
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/idt/*"
     },
     {
       "Sid": "DeployAndCheck",

@@ -8,7 +8,7 @@
         "ssm:GetParameter",
         "ssm:GetParameters"
       ],
-      "Resource": "arn:aws:ssm:us-east-1:984844734910:parameter/idt/*"
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/idt/*"
     }
   ]
 }

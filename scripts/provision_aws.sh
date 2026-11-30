@@ -40,7 +40,20 @@ get_env() {
 log "Checking AWS identity"
 aws sts get-caller-identity --query '[Account,Arn]' --output text
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
-[ "$ACCOUNT_ID" = "984844734910" ] || log "Warning: expected account 984844734910, got $ACCOUNT_ID"
+if [ -n "${EXPECTED_ACCOUNT_ID:-}" ] && [ "$ACCOUNT_ID" != "$EXPECTED_ACCOUNT_ID" ]; then
+  die "Expected AWS account $EXPECTED_ACCOUNT_ID, got $ACCOUNT_ID"
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+render_policy() {
+  sed -e "s|__ACCOUNT_ID__|$ACCOUNT_ID|g" \
+      -e "s|__REGION__|$AWS_REGION|g" \
+      "$1" > "$TMP_DIR/$(basename "$1")"
+}
+for policy in deploy/aws/*.json; do
+  render_policy "$policy"
+done
 
 [ -f .env ] || die ".env not found; copy .env.example and fill in the provider keys"
 OPENCODE_GO_API_KEY="$(get_env OPENCODE_GO_API_KEY)"
@@ -86,7 +99,7 @@ aws iam attach-role-policy \
 aws iam put-role-policy \
   --role-name idt-instance-role \
   --policy-name idt-instance-secrets \
-  --policy-document file://deploy/aws/instance-policy.json
+  --policy-document "file://$TMP_DIR/instance-policy.json"
 
 if ! aws iam get-instance-profile --instance-profile-name idt-instance-profile >/dev/null 2>&1; then
   aws iam create-instance-profile --instance-profile-name idt-instance-profile >/dev/null
@@ -109,13 +122,13 @@ fi
 if ! aws iam get-role --role-name idt-github-deploy >/dev/null 2>&1; then
   aws iam create-role \
     --role-name idt-github-deploy \
-    --assume-role-policy-document file://deploy/aws/github-trust-policy.json \
+    --assume-role-policy-document "file://$TMP_DIR/github-trust-policy.json" \
     >/dev/null
 fi
 aws iam put-role-policy \
   --role-name idt-github-deploy \
   --policy-name idt-github-deploy \
-  --policy-document file://deploy/aws/github-deploy-policy.json
+  --policy-document "file://$TMP_DIR/github-deploy-policy.json"
 GITHUB_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/idt-github-deploy"
 
 log "Discovering the default VPC"
