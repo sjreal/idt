@@ -51,6 +51,14 @@ fi
 
 mkdir -p /srv/idt/docker
 systemctl stop docker || true
+mkdir -p /etc/systemd/system/docker.service.d
+cat >/etc/systemd/system/docker.service.d/10-idt-data.conf <<'EOF'
+[Unit]
+RequiresMountsFor=/srv/idt
+After=local-fs.target
+EOF
+systemctl daemon-reload
+
 cat >/etc/docker/daemon.json <<'JSON'
 {
   "data-root": "/srv/idt/docker",
