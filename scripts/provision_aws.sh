@@ -202,13 +202,22 @@ else
     aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
   fi
 fi
+# Attach the data volume as early as possible: cloud-init waits for it, and
+# waiting for the instance to reach "running" first can delay the attach past
+# the bootstrap window on a busy free-tier account.
+for _ in $(seq 1 120); do
+  VOLUME_STATE="$(aws ec2 describe-volumes --volume-ids "$VOLUME_ID" --query 'Volumes[0].State' --output text)"
+  if [ "$VOLUME_STATE" = "in-use" ]; then
+    ATTACHED_TO="$(aws ec2 describe-volumes --volume-ids "$VOLUME_ID" --query 'Volumes[0].Attachments[0].InstanceId' --output text)"
+    [ "$ATTACHED_TO" = "$INSTANCE_ID" ] && break
+  fi
+  if [ "$VOLUME_STATE" = "available" ]; then
+    aws ec2 attach-volume --volume-id "$VOLUME_ID" --instance-id "$INSTANCE_ID" --device /dev/sdf >/dev/null 2>&1 && break
+  fi
+  sleep 5
+done
+aws ec2 wait volume-in-use --volume-ids "$VOLUME_ID"
 aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
-
-VOLUME_STATE="$(aws ec2 describe-volumes --volume-ids "$VOLUME_ID" --query 'Volumes[0].State' --output text)"
-if [ "$VOLUME_STATE" = "available" ]; then
-  aws ec2 attach-volume --volume-id "$VOLUME_ID" --instance-id "$INSTANCE_ID" --device /dev/sdf >/dev/null
-  aws ec2 wait volume-in-use --volume-ids "$VOLUME_ID"
-fi
 
 ASSOCIATED="$(aws ec2 describe-addresses --allocation-ids "$ALLOC_ID" --query 'Addresses[0].InstanceId' --output text)"
 if [ "$ASSOCIATED" != "$INSTANCE_ID" ]; then

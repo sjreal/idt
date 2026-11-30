@@ -12,7 +12,7 @@ no HA, and no SLA.
 
 | Resource | Purpose |
 | --- | --- |
-| EC2 `t3.medium` | Runs the API and frontend containers |
+| EC2 `t3.medium` (or a free-tier-eligible type) | Runs the API and frontend containers |
 | EBS gp3 30 GB data volume | Docker data-root: images, named volumes, results, traces |
 | Elastic IP | Stable public address; hostname is `<eip>.sslip.io` |
 | Security group | Inbound 80/443 from anywhere; no SSH |
@@ -22,6 +22,16 @@ no HA, and no SLA.
 | Caddy | Let's Encrypt TLS, basic auth, security headers |
 
 No ECR, ALB, NAT gateway, RDS, or CloudWatch agent is used.
+
+On an AWS **FREE-plan** account, use an eligible type. For example:
+
+```sh
+INSTANCE_TYPE=c7i-flex.large ./scripts/provision_aws.sh
+```
+
+`c7i-flex.large` is 2 vCPU / 4 GB and was free-tier eligible at the time of
+writing. `t3.small` (2 GB) is also eligible but tighter for the scanner stack;
+add swap if you use it. The current demo runs on `c7i-flex.large`.
 
 ## Approximate cost
 
@@ -36,6 +46,11 @@ Cloudflare usage:
 | Public IPv4 (Elastic IP) | ~$3.65 |
 | SSM parameters | $0 |
 | **Total** | **~$39** |
+
+On a FREE-plan account with a free-tier-eligible instance type, the instance
+charge is covered by the plan; EBS and the public IPv4 still bill (roughly
+$8–10/month), and the account's credits cover that for a while. Check
+`aws freetier get-account-plan-state` for the remaining credits and expiry.
 
 The provider costs are separate. `iceman-contributor-free` has published
 zero rates; Cloudflare Workers AI has a daily free neuron allowance. A full

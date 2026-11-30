@@ -24,7 +24,7 @@ systemctl enable --now amazon-ssm-agent || true
 # evaluation results, traces) on that EBS volume so restarts and instance
 # replacement keep the runs.
 DATA_DEVICE=""
-for _ in $(seq 1 90); do
+for _ in $(seq 1 450); do
   for candidate in /dev/nvme1n1 /dev/xvdf /dev/sdf; do
     if [ -b "$candidate" ]; then
       DATA_DEVICE="$candidate"
@@ -50,6 +50,7 @@ if ! grep -q " /srv/idt " /etc/fstab; then
 fi
 
 mkdir -p /srv/idt/docker
+systemctl stop docker || true
 cat >/etc/docker/daemon.json <<'JSON'
 {
   "data-root": "/srv/idt/docker",
@@ -65,6 +66,7 @@ curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-c
 chmod +x /usr/libexec/docker/cli-plugins/docker-compose
 
 systemctl enable --now docker
+systemctl restart docker
 usermod -aG docker ec2-user || true
 
 if [ -d /opt/idt/.git ]; then
