@@ -230,7 +230,8 @@ function percentagePointDelta(value: number | null | undefined) {
 
 function formatDate(value: string | null | undefined) {
   if (!value) return '—'
-  return new Date(value).toLocaleString()
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
 function formatSeconds(value: number | null | undefined) {
@@ -624,7 +625,7 @@ export function EvaluationPage({
                 >
                   {overview.runs.map((run) => (
                     <option value={run.id} key={run.id}>
-                      v{run.dataset_version} · {new Date(run.created_at).toLocaleString()} · {run.status}
+                      v{run.dataset_version} · {formatDate(run.created_at)} · {run.status}
                     </option>
                   ))}
                 </select>

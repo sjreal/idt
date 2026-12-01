@@ -106,7 +106,7 @@ function App() {
     let active = true
     const checkHealth = async () => {
       try {
-        const response = await fetch('/health')
+        const response = await fetch('/health', { cache: 'no-store' })
         if (!response.ok) throw new Error('Health check failed')
         const data: Health = await response.json()
         if (active) setHealth(data)
@@ -126,7 +126,7 @@ function App() {
     let active = true
     const loadModels = async () => {
       try {
-        const response = await fetch('/v1/models')
+        const response = await fetch('/v1/models', { cache: 'no-store' })
         if (!response.ok) throw new Error('Model list is unavailable')
         const result: ModelListResponse = await response.json()
         if (active) setAvailableModels(result.data.map((model) => model.id))

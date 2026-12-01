@@ -238,6 +238,11 @@ async def add_security_headers(request, call_next):
     response = await call_next(request)
     for key, value in SECURITY_HEADERS.items():
         response.headers.setdefault(key, value)
+    # Health, model metadata, traces, and evaluation state are dynamic. A
+    # browser that caches a transient "degraded" health response would keep
+    # showing "Waiting for the model" even after the provider recovered.
+    if request.url.path == "/health" or request.url.path.startswith(("/api/", "/v1/")):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 

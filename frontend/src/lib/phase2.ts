@@ -214,7 +214,7 @@ export type CompareVariantResult = {
 export type CompareResponse = { variants: CompareVariantResult[] }
 
 export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
+  const response = await fetch(url, { cache: 'no-store', ...init })
   let body: unknown = null
   try {
     body = await response.json()
