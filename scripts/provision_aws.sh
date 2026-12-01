@@ -76,6 +76,12 @@ fi
 BASIC_AUTH_HASH="$(htpasswd -nbB "$BASIC_AUTH_USER" "$BASIC_AUTH_PASSWORD" | cut -d: -f2 | sed 's/^\$2y\$/\$2b\$/')"
 [ -n "$BASIC_AUTH_HASH" ] || die "Could not generate a basic-auth hash"
 
+GRAFANA_ADMIN_PASSWORD="$(sed -n 's/^grafana_password=//p' "$CREDENTIALS_FILE" | head -n1)"
+if [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
+  GRAFANA_ADMIN_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+  printf 'grafana_user=admin\ngrafana_password=%s\n' "$GRAFANA_ADMIN_PASSWORD" >> "$CREDENTIALS_FILE"
+fi
+
 log "Storing deployment parameters in SSM"
 put_parameter() {
   aws ssm put-parameter --name "$1" --type "$3" --value "$2" --overwrite >/dev/null
@@ -85,6 +91,7 @@ put_parameter /idt/CLOUDFLARE_ACCOUNT_ID "$CLOUDFLARE_ACCOUNT_ID" SecureString
 put_parameter /idt/CLOUDFLARE_API_TOKEN "$CLOUDFLARE_API_TOKEN" SecureString
 put_parameter /idt/BASIC_AUTH_USER "$BASIC_AUTH_USER" String
 put_parameter /idt/BASIC_AUTH_HASH "$BASIC_AUTH_HASH" SecureString
+put_parameter /idt/GRAFANA_ADMIN_PASSWORD "$GRAFANA_ADMIN_PASSWORD" SecureString
 
 log "Ensuring IAM instance role and GitHub deploy role"
 if ! aws iam get-role --role-name idt-instance-role >/dev/null 2>&1; then

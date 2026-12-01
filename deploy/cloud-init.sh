@@ -99,6 +99,7 @@ CLOUDFLARE_ACCOUNT_ID="$(get_param /idt/CLOUDFLARE_ACCOUNT_ID)"
 CLOUDFLARE_API_TOKEN="$(get_param /idt/CLOUDFLARE_API_TOKEN)"
 BASIC_AUTH_USER="$(get_param /idt/BASIC_AUTH_USER)"
 BASIC_AUTH_HASH="$(get_param /idt/BASIC_AUTH_HASH)"
+GRAFANA_ADMIN_PASSWORD="$(get_param /idt/GRAFANA_ADMIN_PASSWORD)"
 
 cat > /opt/idt/.env <<EOF
 APP_ENV=production
@@ -134,6 +135,20 @@ TRACE_CAPTURE_CONTENT=false
 TRACE_DIR=/app/traces
 TRACE_RETENTION_DAYS=7
 TRACE_MAX_BYTES=50000000
+
+# Observability plane, exposed through Caddy on dashboard subdomains.
+OTEL_EXPORTER_OTLP_ENDPOINT=http://phoenix:6006
+PHOENIX_UI_URL=https://phoenix.$APP_HOSTNAME
+PROMETHEUS_URL=https://prometheus.$APP_HOSTNAME
+GRAFANA_URL=https://grafana.$APP_HOSTNAME
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD='$GRAFANA_ADMIN_PASSWORD'
+GRAFANA_ROOT_URL=https://grafana.$APP_HOSTNAME/
+GRAFANA_DOMAIN=grafana.$APP_HOSTNAME
+GITHUB_REPOSITORY=sjreal/idt
+GITHUB_ACTIONS_WORKFLOW_FILE=ci.yml
+GITHUB_ACTIONS_BRANCH=main
+GITHUB_ACTIONS_POLL_SECONDS=300
 EOF
 chmod 600 /opt/idt/.env
 
@@ -145,7 +160,12 @@ EOF
 chmod 600 /opt/idt/.env.caddy
 
 cd /opt/idt
-docker compose -f docker-compose.yml -f deploy/docker-compose.deploy.yml up -d --build --remove-orphans
+docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.observability.yml \
+  -f deploy/docker-compose.deploy.yml \
+  --profile observability \
+  up -d --build --remove-orphans
 
 # Record the first health response in the bootstrap log.
 sleep 10

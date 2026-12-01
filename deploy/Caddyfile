@@ -1,26 +1,51 @@
 {
-	# Let's Encrypt certificate for <elastic-ip>.sslip.io.
-	# No email is configured; expiry notices are not needed for a demo.
+	# Let's Encrypt certificates for <elastic-ip>.sslip.io and the dashboard
+	# subdomains. sslip.io resolves wildcard subdomains to the same IP.
 }
 
-{$APP_HOSTNAME} {
-	encode zstd gzip
-
+(idt_auth) {
 	basic_auth {
 		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
 	}
+}
 
+(idt_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
 	}
+}
 
+{$APP_HOSTNAME} {
+	import idt_auth
+	import idt_headers
+	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
-
 	log {
 		output stdout
 		format console
 	}
+}
+
+grafana.{$APP_HOSTNAME} {
+	import idt_auth
+	import idt_headers
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3001
+}
+
+prometheus.{$APP_HOSTNAME} {
+	import idt_auth
+	import idt_headers
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:9090
+}
+
+phoenix.{$APP_HOSTNAME} {
+	import idt_auth
+	import idt_headers
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:6006
 }

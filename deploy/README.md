@@ -136,6 +136,27 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.deploy.yml up -d -
 The first build on the instance takes several minutes. Subsequent builds reuse
 Docker layers.
 
+## Dashboards
+
+The deploy includes the observability plane on the same instance:
+
+| Surface | URL |
+| --- | --- |
+| Grafana | `https://grafana.<eip>.sslip.io` |
+| Prometheus | `https://prometheus.<eip>.sslip.io` |
+| Phoenix | `https://phoenix.<eip>.sslip.io` |
+
+Caddy puts the same basic auth in front of each dashboard, and Grafana has its
+own admin login as a second layer. The Grafana admin password is generated at
+provisioning and stored in `deploy/credentials.txt` as `grafana_password`.
+
+The app's Traces page reads these public URLs from `/api/observability/config`.
+OTLP export points at `http://phoenix:6006` on the Compose network, so spans
+flow to Phoenix without exposing the collector.
+
+Observability increases memory use on the instance but adds no AWS services or
+charges beyond the existing instance and EBS volume.
+
 ## Operations
 
 | Task | Command |
